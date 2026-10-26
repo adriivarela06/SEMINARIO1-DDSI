@@ -58,35 +58,3 @@ def probar_sesion_activa(cursor):
     cursor.execute("SELECT USER, TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') FROM DUAL")
     usuario_actual, fecha_hora = cursor.fetchone()
     print(f"\n[BD Oracle] Usuario activo: {usuario_actual} | Fecha/Hora del servidor: {fecha_hora}")
-
-
-if __name__ == "__main__":
-    print("=== MÓDULO DE CONEXIÓN A ORACLE (ETSIIT) ===")
-    usuario = input("Usuario (ej. x12345678): ").strip()
-    password = getpass.getpass("Contrasena: ").strip()
-
-    conexion = conectar_oracle(usuario, password)
-    
-    if conexion:
-        cursor = conexion.cursor()
-        try:
-            # Bucle interactivo para comprobar que la conexión NO se cierra sola
-            while True:
-                print("\n--- MENU DE PRUEBA DE SESION ---")
-                print("1. Verificar estado de la conexion (Consulta a Oracle)")
-                print("2. Salir y cerrar conexion de forma segura")
-                opcion = input("Seleccione una opcion: ").strip()
-
-                if opcion == "1":
-                    probar_sesion_activa(cursor)
-                elif opcion == "2":
-                    print("Iniciando desconexion...")
-                    break
-                else:
-                    print("Opcion no valida.")
-                    
-        except oracledb.Error as e:
-            print(f"Error en la sesion de Oracle: {e}")
-        finally:
-            # La conexión solo se cierra al salir del bucle
-            cerrar_conexion(conexion, cursor)
