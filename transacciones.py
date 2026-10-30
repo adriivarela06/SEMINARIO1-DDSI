@@ -1,23 +1,24 @@
-from datetime import date
+from datetime import datetime
 import oracledb
 
 def iniciar_pedido(cursor):
     """
-    Captura los datos básicos del pedido (incluyendo la fecha manual), 
-    lo inserta en la tabla Pedido y establece el Savepoint principal.
+    Captura los datos básicos del pedido, 
+    lo inserta en la tabla Pedido usando la hora local de Python y establece el Savepoint.
     """
     try:
         cpedido = int(input("Introduce el código del pedido (Cpedido): "))
         ccliente = int(input("Introduce el código del cliente (Ccliente): "))
-        fecha_pedido = input("Introduce la fecha del pedido (DD/MM/AAAA): ")
         
-        # Insertamos convirtiendo la cadena de texto a DATE en Oracle
+        # Capturamos la fecha y hora local exacta de tu ordenador
+        fecha_actual = datetime.now()
+        
+        # Insertamos pasando la fecha desde Python en lugar de usar SYSDATE
         cursor.execute(
-            "INSERT INTO Pedido (Cpedido, Ccliente, Fecha_pedido) VALUES (:1, :2, TO_DATE(:3, 'DD/MM/YYYY'))",
-            (cpedido, ccliente, fecha_pedido)
+            "INSERT INTO Pedido (Cpedido, Ccliente, Fecha_pedido) VALUES (:1, :2, :3)",
+            (cpedido, ccliente, fecha_actual)
         )
         
-        # Savepoint OBLIGATORIO indicado para que funcione eliminar_detalles()
         cursor.execute("SAVEPOINT sp_cabecera_insertada")
         print(f"Pedido {cpedido} iniciado correctamente. Savepoint 'sp_cabecera_insertada' establecido.")
         
@@ -29,8 +30,6 @@ def iniciar_pedido(cursor):
     except oracledb.Error as e:
         print(f"Error de base de datos al iniciar el pedido: {e}")
         return None
-
-
 def anadir_detalle(cursor, cpedido):
     """
     Captura producto y cantidad, valida valores positivos, comprueba stock

@@ -1,3 +1,4 @@
+from datetime import datetime, date
 import oracledb
 
 def borrar_tablas(cursor):
@@ -19,7 +20,6 @@ def borrar_tablas(cursor):
                 print(f"La tabla {tabla} no existe. Se omite el borrado.")
             else:
                 print(f"Error al borrar {tabla}: {e}")
-
 
 def crear_tablas(cursor):
     """
@@ -62,7 +62,6 @@ def crear_tablas(cursor):
     except oracledb.DatabaseError as e:
         print(f"Error al crear las tablas: {e}")
 
-
 def insertar_stock_inicial(conexion, cursor):
     """
     Inserta 10 tuplas predefinidas en la tabla Stock.
@@ -84,17 +83,16 @@ def insertar_stock_inicial(conexion, cursor):
     
     try:
         cursor.executemany("INSERT INTO Stock (Cproducto, Cantidad) VALUES (:1, :2)", tuplas)
-        # Hacemos permanentemente efectivos los cambios
         conexion.commit()
         print("10 tuplas insertadas correctamente en la tabla Stock.")
     except oracledb.DatabaseError as e:
         conexion.rollback()
         print(f"Error al insertar el stock inicial: {e}")
 
-
 def mostrar_estado_bd(cursor):
     """
     Consulta y muestra el contenido actual de todas las tablas de la BD.
+    Aplica formato DD/MM/AAAA HH:MM:SS si el campo contiene una fecha.
     """
     print("\n=== ESTADO ACTUAL DE LA BASE DE DATOS ===")
     tablas = ['Stock', 'Pedido', 'Detalle_Pedido']
@@ -113,8 +111,12 @@ def mostrar_estado_bd(cursor):
                 print(" | ".join(columnas))
                 print("-" * 45)
                 for fila in filas:
-                    # Formatear la fila para mostrarla por pantalla
-                    print(" | ".join(str(valor) for valor in fila))
+                    # Formatear la fecha para incluir horas, minutos y segundos
+                    fila_formateada = [
+                        valor.strftime("%d/%m/%Y %H:%M:%S") if isinstance(valor, (datetime, date)) else str(valor)
+                        for valor in fila
+                    ]
+                    print(" | ".join(fila_formateada))
         except oracledb.DatabaseError as e:
             print(f"Error al consultar la tabla {tabla}: {e}")
             
