@@ -36,14 +36,12 @@ def mostrar_menu_pedido(cpedido):
  
 def gestionar_pedido(conexion, cursor):
     """
-    Flujo completo de alta de un pedido.
-    La transaccion empieza con el INSERT en Pedido (dentro de iniciar_pedido),
-    que tambien establece el SAVEPOINT sp_cabecera_insertada.
-    Termina con COMMIT (opcion 4) o con ROLLBACK (opcion 3).
+    Controla el ciclo de vida de un pedido. Nos aseguramos de no salir 
+    del bucle sin pasar por un commit o rollback.
     """
     cpedido = iniciar_pedido(cursor)
     if cpedido is None:
-        conexion.rollback()  # por si quedo algo a medias
+        conexion.rollback()
         return
  
     while True:
@@ -55,16 +53,16 @@ def gestionar_pedido(conexion, cursor):
             mostrar_estado_bd(cursor)
  
         elif opcion == "2":
-            eliminar_detalles(cursor)  # ROLLBACK TO sp_cabecera_insertada
+            eliminar_detalles(cursor)  
             mostrar_estado_bd(cursor)
  
         elif opcion == "3":
-            cancelar_pedido(conexion)  # ROLLBACK completo
+            cancelar_pedido(conexion)  
             mostrar_estado_bd(cursor)
             return
  
         elif opcion == "4":
-            finalizar_pedido(conexion)  # COMMIT
+            finalizar_pedido(conexion)  
             return
  
         else:
@@ -105,7 +103,7 @@ def main():
             else:
                 print("Opcion no valida. Por favor, elige un número del 1 al 4.")
     finally:
-        # Cierra cursor y conexion (con rollback preventivo)
+        # Buena práctica: cerrar siempre conexiones incluso si peta el código antes
         cerrar_conexion(conexion, cursor)
         print("Programa terminado.")
  

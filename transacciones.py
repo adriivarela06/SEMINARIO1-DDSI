@@ -3,22 +3,23 @@ import oracledb
 
 def iniciar_pedido(cursor):
     """
-    Captura los datos básicos del pedido, 
-    lo inserta en la tabla Pedido usando la hora local de Python y establece el Savepoint.
+    Pide los datos de la cabecera y crea el savepoint principal.
     """
     try:
         cpedido = int(input("Introduce el código del pedido (Cpedido): "))
         ccliente = int(input("Introduce el código del cliente (Ccliente): "))
         
-        # Capturamos la fecha y hora local exacta de tu ordenador
+        # Usamos el datetime de Python en lugar del SYSDATE de Oracle para 
+        # asegurarnos de coger nuestra hora local real y evitar desfases del servidor.
         fecha_actual = datetime.now()
         
-        # Insertamos pasando la fecha desde Python en lugar de usar SYSDATE
         cursor.execute(
             "INSERT INTO Pedido (Cpedido, Ccliente, Fecha_pedido) VALUES (:1, :2, :3)",
             (cpedido, ccliente, fecha_actual)
         )
         
+        # Punto de guardado clave. Si luego queremos vaciar el carrito (eliminar detalles),
+        # hacemos rollback a este punto para mantener el pedido vivo en la BD.
         cursor.execute("SAVEPOINT sp_cabecera_insertada")
         print(f"Pedido {cpedido} iniciado correctamente. Savepoint 'sp_cabecera_insertada' establecido.")
         
@@ -30,10 +31,10 @@ def iniciar_pedido(cursor):
     except oracledb.Error as e:
         print(f"Error de base de datos al iniciar el pedido: {e}")
         return None
+
 def anadir_detalle(cursor, cpedido):
     """
-    Captura producto y cantidad, valida valores positivos, comprueba stock
-    con bloqueo (FOR UPDATE), actualiza e inserta capturando duplicidades.
+    Añade productos manejando la concurrencia y los stocks.
     """
     if cpedido is None:
         print("No hay un pedido activo.")
@@ -43,15 +44,16 @@ def anadir_detalle(cursor, cpedido):
         cproducto = int(input("Introduce el código del producto: "))
         cantidad_pedida = int(input("Introduce la cantidad: "))
         
-        # 1. Validación de cantidades negativas o cero
         if cantidad_pedida <= 0:
             print("Error: La cantidad debe ser mayor que cero.")
             return
         
-        # Guardamos el estado justo antes de intentar añadir este detalle concreto
+        # Guardamos el estado antes de meter este producto concreto. Así si falla 
+        # (ej. clave duplicada) deshacemos esto sin perder lo que ya hubiera en la cesta.
         cursor.execute("SAVEPOINT sp_antes_detalle")
         
-        # 2. Comprobar stock actual bloqueando la fila para evitar condiciones de carrera
+        # El FOR UPDATE es importantísimo: bloquea la fila del producto en la tabla Stock.
+        # Evita condiciones de carrera si dos usuarios compran el mismo producto a la vez.
         cursor.execute("SELECT Cantidad FROM Stock WHERE Cproducto = :1 FOR UPDATE", (cproducto,))
         resultado = cursor.fetchone()
         
@@ -63,13 +65,11 @@ def anadir_detalle(cursor, cpedido):
         stock_actual = resultado[0]
         
         if stock_actual >= cantidad_pedida:
-            # 3. Actualizar stock restando la cantidad pedida
             cursor.execute(
                 "UPDATE Stock SET Cantidad = Cantidad - :1 WHERE Cproducto = :2",
                 (cantidad_pedida, cproducto)
             )
             
-            # 4. Insertar el registro en Detalle_Pedido
             cursor.execute(
                 "INSERT INTO Detalle_Pedido (Cpedido, Cproducto, Cantidad) VALUES (:1, :2, :3)",
                 (cpedido, cproducto, cantidad_pedida)
@@ -84,22 +84,22 @@ def anadir_detalle(cursor, cpedido):
         print("Error: Los valores introducidos deben ser numéricos.")
         
     except oracledb.Error as e:
-        # Revertimos los cambios parciales si la base de datos devuelve un error
         cursor.execute("ROLLBACK TO sp_antes_detalle")
         
-        # Extraemos el código de error de Oracle
         error_obj, = e.args
-        if error_obj.code == 1: # ORA-00001: restricción única violada
+        # Controlamos la restricción ORA-00001 (Unique constraint) por si intentan meter el mismo producto 2 veces
+        if error_obj.code == 1:
             print("Error: Este producto ya ha sido añadido a este pedido.")
         else:
             print(f"Error de base de datos al añadir el detalle. Operación cancelada: {e}")
 
 def eliminar_detalles(cursor):
     """
-    Elimina solo los detalles del pedido actual y restaura el stock.
-    Mantiene la cabecera del pedido intacta en la base de datos.
+    Borra el carrito pero mantiene el pedido.
     """
     try:
+        # Volvemos al momento exacto en el que insertamos la cabecera. 
+        # Oracle restaura los stocks automáticamente.
         cursor.execute("ROLLBACK TO sp_cabecera_insertada")
         print("Detalles eliminados. El pedido sigue activo en este menú.")
     except oracledb.Error as e:
@@ -107,9 +107,10 @@ def eliminar_detalles(cursor):
 
 def cancelar_pedido(conexion):
     """
-    Cancela el pedido completo (cabecera y detalles) y aborta la transacción.
+    Aborta todo el pedido.
     """
     try:
+        # Rollback sin savepoint revienta la transacción entera (detalles y cabecera)
         conexion.rollback()
         print("Pedido cancelado. Volviendo al menú principal.")
     except oracledb.Error as e:
@@ -117,9 +118,10 @@ def cancelar_pedido(conexion):
 
 def finalizar_pedido(conexion):
     """
-    Consolida la transacción y hace permanentes los cambios.
+    Cierra la transacción y guarda.
     """
     try:
+        # El COMMIT hace que los cambios sean definitivos en el servidor
         conexion.commit()
         print("Pedido finalizado y guardado. Volviendo al menú principal.")
     except oracledb.Error as e:

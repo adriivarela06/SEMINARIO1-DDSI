@@ -3,19 +3,19 @@ import oracledb
 
 def borrar_tablas(cursor):
     """
-    Borra las tablas de la base de datos si existen.
-    El borrado se hace en el orden correcto usando CASCADE CONSTRAINTS
-    para evitar conflictos con las claves foráneas.
+    Borra las tablas de la BD si ya existían.
     """
     tablas = ['Detalle_Pedido', 'Pedido', 'Stock']
     print("\n--- Borrando tablas ---")
     for tabla in tablas:
         try:
+            # Metemos CASCADE CONSTRAINTS para que Oracle no se queje de las claves foráneas
+            # al intentar borrar una tabla que está referenciada por otra.
             cursor.execute(f"DROP TABLE {tabla} CASCADE CONSTRAINTS")
             print(f"Tabla {tabla} borrada correctamente.")
         except oracledb.DatabaseError as e:
             error_obj, = e.args
-            # ORA-00942: la tabla o vista no existe (es normal si es la primera ejecución)
+            # El código 942 significa que la tabla no existe, lo ignoramos para que no pete la primera vez
             if error_obj.code == 942:
                 print(f"La tabla {tabla} no existe. Se omite el borrado.")
             else:
@@ -23,12 +23,10 @@ def borrar_tablas(cursor):
 
 def crear_tablas(cursor):
     """
-    Crea las tablas Stock, Pedido y Detalle_Pedido 
-    especificadas en las especificaciones de la práctica.
+    Crea las tablas especificadas en el guion de la práctica.
     """
     print("\n--- Creando tablas ---")
     try:
-        # Tabla Stock
         cursor.execute("""
             CREATE TABLE Stock (
                 Cproducto NUMBER PRIMARY KEY,
@@ -37,7 +35,6 @@ def crear_tablas(cursor):
         """)
         print("Tabla Stock creada.")
 
-        # Tabla Pedido
         cursor.execute("""
             CREATE TABLE Pedido (
                 Cpedido NUMBER PRIMARY KEY,
@@ -47,7 +44,6 @@ def crear_tablas(cursor):
         """)
         print("Tabla Pedido creada.")
 
-        # Tabla Detalle_Pedido
         cursor.execute("""
             CREATE TABLE Detalle_Pedido (
                 Cpedido NUMBER,
@@ -64,24 +60,16 @@ def crear_tablas(cursor):
 
 def insertar_stock_inicial(conexion, cursor):
     """
-    Inserta 10 tuplas predefinidas en la tabla Stock.
-    Realiza un COMMIT al finalizar.
+    Mete las 10 tuplas base en la tabla Stock.
     """
     print("\n--- Insertando stock inicial ---")
     tuplas = [
-        (1, 100),
-        (2, 50),
-        (3, 200),
-        (4, 15),
-        (5, 75),
-        (6, 0),
-        (7, 150),
-        (8, 20),
-        (9, 300),
-        (10, 5)
+        (1, 100), (2, 50), (3, 200), (4, 15), (5, 75),
+        (6, 0), (7, 150), (8, 20), (9, 300), (10, 5)
     ]
     
     try:
+        # Usamos executemany para lanzar todo el bloque de golpe en vez de un bucle for
         cursor.executemany("INSERT INTO Stock (Cproducto, Cantidad) VALUES (:1, :2)", tuplas)
         conexion.commit()
         print("10 tuplas insertadas correctamente en la tabla Stock.")
@@ -91,8 +79,7 @@ def insertar_stock_inicial(conexion, cursor):
 
 def mostrar_estado_bd(cursor):
     """
-    Consulta y muestra el contenido actual de todas las tablas de la BD.
-    Aplica formato DD/MM/AAAA HH:MM:SS si el campo contiene una fecha.
+    Imprime el contenido de las tablas formateado.
     """
     print("\n=== ESTADO ACTUAL DE LA BASE DE DATOS ===")
     tablas = ['Stock', 'Pedido', 'Detalle_Pedido']
@@ -106,12 +93,12 @@ def mostrar_estado_bd(cursor):
             if not filas:
                 print("(La tabla está vacía)")
             else:
-                # Obtener los nombres de las columnas dinámicamente
                 columnas = [col[0] for col in cursor.description]
                 print(" | ".join(columnas))
                 print("-" * 45)
                 for fila in filas:
-                    # Formatear la fecha para incluir horas, minutos y segundos
+                    # Convertimos las fechas a string con formato para que se vean bien
+                    # por pantalla y no salga el objeto datetime crudo.
                     fila_formateada = [
                         valor.strftime("%d/%m/%Y %H:%M:%S") if isinstance(valor, (datetime, date)) else str(valor)
                         for valor in fila

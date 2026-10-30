@@ -7,11 +7,9 @@ DB_HOST = "oracle0.ugr.es"
 DB_PORT = 1521
 DB_SERVICE_NAME = "practbd"
 
-
 def conectar_oracle(usuario, password):
     """
-    Establece la conexión con el servidor Oracle de la ETSIIT
-    y desactiva el autocommit para el control de transacciones.
+    Establece la conexión con el servidor Oracle de la ETSIIT.
     """
     try:
         dsn = f"{DB_HOST}:{DB_PORT}/{DB_SERVICE_NAME}"
@@ -21,7 +19,8 @@ def conectar_oracle(usuario, password):
             dsn=dsn
         )
         
-        # Obligatorio para el trabajo: desactivar el autocommit automático
+        # Desactivamos el autocommit por defecto. 
+        # Esto es vital para poder usar COMMIT y ROLLBACK manualmente en los pedidos.
         conexion.autocommit = False
         
         print("\nConexion establecida con exito en el servidor Oracle.")
@@ -31,11 +30,9 @@ def conectar_oracle(usuario, password):
         print(f"\nError al conectar a Oracle: {error}")
         return None
 
-
 def cerrar_conexion(conexion, cursor=None):
     """
-    Cierra de forma segura el cursor y la conexión a la base de datos.
-    Aplica un rollback preventivo por si quedaron operaciones colgadas.
+    Cierra el cursor y la conexión de forma segura.
     """
     try:
         if cursor:
@@ -43,17 +40,18 @@ def cerrar_conexion(conexion, cursor=None):
             print("Cursor cerrado.")
             
         if conexion:
-            conexion.rollback()  # Rollback preventivo
+            # Hacemos un rollback preventivo por si el programa casca o se cierra
+            # a mitad de una transacción, para no dejar la BD inconsistente.
+            conexion.rollback()  
             conexion.close()
             print("Conexion a Oracle cerrada correctamente.")
             
     except oracledb.Error as error:
         print(f"Error al cerrar la conexion: {error}")
 
-
 def probar_sesion_activa(cursor):
     """
-    Realiza una consulta sencilla a Oracle para verificar que la sesion sigue abierta.
+    Consulta sencilla para verificar que la sesión está viva.
     """
     cursor.execute("SELECT USER, TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') FROM DUAL")
     usuario_actual, fecha_hora = cursor.fetchone()
