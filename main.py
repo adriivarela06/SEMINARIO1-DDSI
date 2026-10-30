@@ -1,14 +1,4 @@
-"""
-main.py - Programa principal de la practica DDSI (Seminario 1).
- 
-Menu principal:
-  1. Borrar y crear tablas, e insertar el stock inicial
-  2. Dar de alta nuevo pedido (con control de transacciones)
-  3. Mostrar contenido de las tablas
-  4. Salir
- 
-Requiere: connect.py, esquema.py y transacciones.py en la misma carpeta.
-"""
+
  
 import getpass
 import sys
