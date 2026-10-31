@@ -1,1 +1,0 @@
-# SEMINARIO 1 - DDSI
